@@ -11,30 +11,21 @@ class ViewController: UIViewController {
     @IBOutlet weak var commentLabel: UILabel!
     
     @IBAction func calcBmi(_ sender: UIButton) {
-        guard let heightText = txtHeight.text, !heightText.isEmpty,
-              let weightText = txtWeight.text, !weightText.isEmpty else {
-            lblResult.textColor = .systemRed
-            lblResult.backgroundColor = .clear
-            lblResult.numberOfLines = 1
-            lblResult.text = "키와 체중을 입력하세요."
-            
-            commentLabel.text = "키와 체중을 먼저 입력해 주세요."
+        let heightText = txtHeight.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let weightText = txtWeight.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+
+        guard !heightText.isEmpty, !weightText.isEmpty else {
+            showInputError("키와 체중을 입력하세요.", comment: "키와 체중을 먼저 입력해 주세요.")
             return
         }
 
-        guard let height = Double(heightText),
-              let weight = Double(weightText),
-              height > 0 else {
-            lblResult.textColor = .systemRed
-            lblResult.backgroundColor = .clear
-            lblResult.numberOfLines = 1
-            lblResult.text = "숫자로 올바르게 입력해 주세요."
-            
-            commentLabel.text = "숫자로만 입력했는지 확인해 주세요."
+        guard let height = Double(heightText), height.isFinite, height > 0,
+              let weight = Double(weightText), weight.isFinite, weight > 0,
+              let bmi = calculateBmi(height: height, weight: weight) else {
+            showInputError("양수인 키와 체중을 입력해 주세요.", comment: "키(cm)와 체중(kg)을 확인해 주세요.")
             return
         }
 
-        let bmi = calculateBmi(height: height, weight: weight)
         let shortenedBmi = String(format: "%.1f", bmi)
 
         let isMale = (genderSegment.selectedSegmentIndex == 0)
@@ -59,8 +50,6 @@ class ViewController: UIViewController {
 
         imgBmi.layer.borderWidth = 4
         imgBmi.layer.borderColor = feedback.borderColor
-
-        print("BMI: \(shortenedBmi), 판정: \(feedback.body), 성별: \(gender)")
     }
 
     override func viewDidLoad() {
@@ -89,8 +78,22 @@ class ViewController: UIViewController {
         imgBmi.clipsToBounds = true
     }
 
-    private func calculateBmi(height: Double, weight: Double) -> Double {
-        weight / (height * height * 0.0001)
+    private func showInputError(_ message: String, comment: String) {
+        lblResult.textColor = .systemRed
+        lblResult.backgroundColor = .clear
+        lblResult.numberOfLines = 2
+        lblResult.text = message
+        commentLabel.text = comment
+        imgBmi.layer.borderWidth = 0
+        imgBmi.layer.borderColor = nil
+    }
+
+    private func calculateBmi(height: Double, weight: Double) -> Double? {
+        let meters = height / 100
+        let squaredMeters = meters * meters
+        guard squaredMeters.isFinite, squaredMeters > 0 else { return nil }
+        let bmi = weight / squaredMeters
+        return bmi.isFinite && bmi > 0 ? bmi : nil
     }
 
     private func normalRange(forMale isMale: Bool) -> (min: Double, max: Double) {
